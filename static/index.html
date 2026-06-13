@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>企业 IT 服务台 Agent</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <section class="toolbar">
+        <div>
+          <h1>企业 IT 服务台工单 Agent</h1>
+          <p>支持 VPN 故障、权限申请、软件安装、设备故障和工单进度查询</p>
+        </div>
+        <label>
+          员工 ID
+          <input id="employeeInput" value="E1001" />
+        </label>
+      </section>
+
+      <section class="statusbar">
+        <span id="healthDot" class="dot"></span>
+        <span id="healthText">正在检查服务状态...</span>
+      </section>
+
+      <section class="examples" aria-label="快捷测试">
+        <button type="button" data-query="我的 VPN 已连接，但 Jira 打不开">VPN/内网故障</button>
+        <button type="button" data-query="未解决">未解决建单</button>
+        <button type="button" data-query="我想申请 GitLab 权限，因为要参与支付系统开发">权限申请</button>
+        <button type="button" data-query="查询我的工单进度">工单进度</button>
+      </section>
+
+      <div class="layout">
+        <section class="panel chat-panel">
+          <h2>对话历史</h2>
+          <div id="historyBox" class="history">
+            <div class="empty">输入问题或点击上方样例开始测试。</div>
+          </div>
+          <form id="chatForm" class="composer">
+            <textarea id="queryInput" rows="3" placeholder="例如：我的 VPN 已连接，但 Jira 打不开"></textarea>
+            <button id="submitButton" type="submit">发送</button>
+          </form>
+        </section>
+
+        <aside class="panel side-panel">
+          <h2>会话信息</h2>
+          <dl>
+            <dt>员工</dt>
+            <dd id="employeeBox">E1001</dd>
+            <dt>会话</dt>
+            <dd id="sessionBox">未创建</dd>
+            <dt>最近状态</dt>
+            <dd id="lastStatusBox">等待输入</dd>
+          </dl>
+        </aside>
+      </div>
+    </main>
+    <script src="/static/app.js?v=20260613zh"></script>
+  </body>
+</html>
