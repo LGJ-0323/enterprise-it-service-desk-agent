@@ -211,24 +211,6 @@ OneDrive 一直同步失败
 python -m unittest discover -s tests -v
 ```
 
-## Before Pushing to GitHub
-
-不要提交这些内容：
-
-- 真实 API Key
-- 真实 MySQL 密码
-- `.env`
-- `work/` 日志
-- `.idea/`
-- `.vscode/`
-- 本地缓存文件
-
-推荐先检查：
-
-```powershell
-git status
-```
-
 ## Current Limitations
 
 - 路由类别还比较粗，像 SSO / Outlook / 共享邮箱 仍可能落到更泛的 `general_it`
