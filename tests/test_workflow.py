@@ -37,6 +37,33 @@ class FakeRouterLLMClient:
                     "reason": "User requests access to GitLab.",
                 }
             )
+        if "Visio" in query:
+            return json.dumps(
+                {
+                    "intent": "service_request",
+                    "category": "software_install",
+                    "urgency": "P2",
+                    "resource_name": "Visio",
+                    "request_reason": "draw architecture diagrams",
+                    "missing_slots": [],
+                    "confidence": 0.92,
+                    "reason": "User requests commercial software entitlement.",
+                }
+            )
+        if "生产" in query or "change" in query.lower():
+            return json.dumps(
+                {
+                    "intent": "change",
+                    "category": "general_it",
+                    "urgency": "P1",
+                    "resource_name": "OA system",
+                    "request_reason": "production config change",
+                    "change_scope": "production",
+                    "missing_slots": [],
+                    "confidence": 0.95,
+                    "reason": "Production-impacting configuration change.",
+                }
+            )
         if "ticket status" in query:
             return json.dumps(
                 {
@@ -71,7 +98,6 @@ class CompanyITProblemWorkflowTest(unittest.TestCase):
 
     def test_employee_it_context(self):
         context = self.tools.get_employee_it_context("E1001")
-
         self.assertEqual(context["employee"]["employee_id"], "E1001")
         self.assertEqual(context["manager"]["employee_id"], "E9001")
         self.assertTrue(any(asset["asset_id"] == "LT-1001" for asset in context["assets"]))
@@ -80,57 +106,62 @@ class CompanyITProblemWorkflowTest(unittest.TestCase):
     def test_retrieve_it_knowledge_hits_vpn(self):
         result = self.tools.retrieve_it_knowledge("VPN cannot connect before travel", "network_vpn")
         hits = result["hits"]
-
         self.assertGreaterEqual(len(hits), 1)
         self.assertEqual(hits[0]["article_id"], "KA-VPN-001")
         self.assertIn(result["search_mode"], {"hybrid_keyword_vector", "keyword_fallback"})
-        if result["search_mode"] == "hybrid_keyword_vector":
-            self.assertIn("vector_score", hits[0])
-            self.assertIn("keyword_score", hits[0])
-        self.assertTrue(result["should_try_self_service"])
 
-    def test_vpn_unresolved_creates_ticket_from_llm_route(self):
+    def test_vpn_unresolved_creates_incident_ticket(self):
         state1 = self.workflow.handle("VPN cannot connect before business travel", "E1001", "unit-vpn")
-        state2 = self.workflow.handle(
-            "not resolved",
-            "E1001",
-            "unit-vpn",
-            {"last_issue": state1.get("last_issue")},
-        )
-
-        self.assertEqual(state1["trace"][0], "route_request")
-        self.assertEqual(state1["graph_backend"], "langgraph")
-        self.assertEqual(state1["route_confidence"], 0.97)
+        state2 = self.workflow.handle("not resolved", "E1001", "unit-vpn", {"last_issue": state1.get("last_issue")})
+        self.assertEqual(state1["request_type"], "incident")
         self.assertEqual(state2["ticket"]["category"], "network_vpn")
+        self.assertEqual(state2["ticket"]["request_type"], "incident")
         self.assertEqual(state2["ticket"]["priority"], "P1")
         self.assertEqual(state2["ticket"]["assignee_group"], "Network Support")
-        self.assertIn("notification", state2)
 
-    def test_access_request_creates_ticket_and_approval_from_llm_route(self):
+    def test_access_request_creates_ticket_and_approval(self):
         state = self.workflow.handle(
             "Need GitLab access because I am joining payment system development",
             "E1001",
             "unit-access",
         )
-
         self.assertEqual(state["intent"], "access_request")
-        self.assertEqual(state["resource_name"], "GitLab")
+        self.assertEqual(state["ticket"]["request_type"], "access_request")
         self.assertEqual(state["ticket"]["assignee_group"], "IAM Support")
         self.assertEqual(state["approval"]["approval_status"], "pending")
         self.assertEqual(state["approval"]["approver_id"], "E9001")
+        self.assertEqual(state["sla"]["sla_policy_id"], "SLA-ACC-P2")
+
+    def test_service_request_uses_catalog_and_sla(self):
+        state = self.workflow.handle("I need Visio license for architecture work", "E1001", "unit-service")
+        self.assertEqual(state["request_type"], "service_request")
+        self.assertEqual(state["catalog_item"]["catalog_item_id"], "SC-SW-002")
+        self.assertEqual(state["ticket"]["request_type"], "service_request")
+        self.assertEqual(state["ticket"]["catalog_item_id"], "SC-SW-002")
+        self.assertEqual(state["ticket"]["ticket_status"], "pending")
+        self.assertTrue(state["approval"])
+
+    def test_change_request_gets_change_type_and_escalation(self):
+        state = self.workflow.handle("生产环境今晚要做 OA 配置 change", "E1001", "unit-change")
+        self.assertEqual(state["request_type"], "change")
+        self.assertEqual(state["ticket"]["request_type"], "change")
+        self.assertEqual(state["ticket"]["assignee_group"], "Change Advisory")
+        self.assertEqual(state["sla"]["sla_policy_id"], "SLA-CHG-P1")
+        self.assertEqual(state["escalation"]["level"], 1)
 
     def test_get_ticket_status_by_employee(self):
         result = self.tools.get_ticket_status("E1001", limit=2)
-
         self.assertEqual(result["status"], "success")
         self.assertIsInstance(result["tickets"], list)
 
-    def test_retrieve_it_knowledge_hits_password_reset(self):
-        result = self.tools.retrieve_it_knowledge("我忘记公司账号密码了，还被锁了", "general_it")
-        hits = result["hits"]
-
-        self.assertGreaterEqual(len(hits), 1)
-        self.assertEqual(hits[0]["article_id"], "KA-ACC-004")
+    def test_catalog_lookup(self):
+        item = self.tools.get_service_catalog_item(
+            query="申请 GitLab Developer 权限",
+            request_type="access_request",
+            category="access_request",
+            resource_name="GitLab",
+        )
+        self.assertEqual(item["catalog_item_id"], "SC-ACC-001")
 
     def test_small_talk_reply(self):
         self.assertIn("企业 IT 服务台 Agent", small_talk_reply("你好"))

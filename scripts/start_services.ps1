@@ -25,7 +25,13 @@ function Import-WindowsEnv {
 "OPENAI_BASE_URL",
 "IT_AGENT_ROUTER_MODEL",
 "IT_AGENT_ROUTER_TEMPERATURE",
-"IT_AGENT_ROUTER_TIMEOUT" | ForEach-Object { Import-WindowsEnv $_ }
+"IT_AGENT_ROUTER_TIMEOUT",
+"MYSQL_HOST",
+"MYSQL_PORT",
+"MYSQL_USER",
+"MYSQL_PASSWORD",
+"MYSQL_DATABASE",
+"IT_AGENT_API_TOKEN" | ForEach-Object { Import-WindowsEnv $_ }
 
 $Python = $env:PYTHON_EXE
 if (-not $Python) {
